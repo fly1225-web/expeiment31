@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>余弦函数的拉普拉斯变换 | cos(ω₀t) ↔ s/(s²+ω₀²) | 三维曲面动画</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Roboto', 'Noto Sans', '思源黑体', system-ui, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 28px;
+            z-index: 10;
+            pointer-events: none;
+            border-left: 4px solid #ff884d;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            max-width: 360px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        #info h2 {
+            margin: 0 0 5px;
+            font-size: 1.1rem;
+        }
+        .formula {
+            font-family: monospace;
+            font-size: 0.95rem;
+            background: rgba(0,0,0,0.5);
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 24px;
+            margin-top: 5px;
+        }
+        .controls-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(30,30,40,0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            padding: 14px 20px;
+            color: #eee;
+            z-index: 20;
+            pointer-events: auto;
+            width: 280px;
+            border: 1px solid rgba(255,200,120,0.3);
+            font-family: monospace;
+            font-size: 13px;
+        }
+        .controls-panel h3 {
+            margin: 0 0 10px;
+            text-align: center;
+            color: #ffaa66;
+        }
+        .slider-group {
+            margin-bottom: 12px;
+        }
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        input {
+            width: 100%;
+            cursor: pointer;
+            background: #3a4a5f;
+            height: 4px;
+            border-radius: 3px;
+            -webkit-appearance: none;
+        }
+        input:focus {
+            outline: none;
+        }
+        input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffaa66;
+            cursor: pointer;
+        }
+        .value-badge {
+            background: #00000066;
+            padding: 2px 8px;
+            border-radius: 20px;
+        }
+        .note {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 12px;
+            color: #ccc;
+            border-top: 1px solid #5f6f7e;
+            padding-top: 8px;
+        }
+        @media (max-width: 700px) {
+            .controls-panel { width: 260px; padding: 10px 14px; }
+            #info { font-size: 11px; max-width: 280px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h2>📐 余弦函数 · 拉普拉斯变换</h2>
+        <p>时域：\( f(t) = \cos(\omega_0 t) \cdot u(t) \)</p>
+        <p>拉普拉斯变换：<strong class="formula">\( \mathcal{L}\{\cos(\omega_0 t)\} = \frac{s}{s^2 + \omega_0^2} \)</strong></p>
+        <p>收敛域：\( \operatorname{Re}(s) > 0 \)</p>
+        <p>✨ 右侧三维曲面为 \( |F(s)| = \frac{|s|}{|s^2 + \omega_0^2|} \)，其中 \( s = \sigma + j\omega \)。<br>曲面在 \( s = \pm j\omega_0 \) 处有极点，且 \( |F(0)| = 0 \)。</p>
+    </div>
+    <div class="controls-panel">
+        <h3>🎛️ 参数与曲面调节</h3>
+        <div class="slider-group">
+            <label>🎵 角频率 ω₀ <span id="omegaVal" class="value-badge">2.00</span></label>
+            <input type="range" id="omegaSlider" min="0.8" max="4.0" step="0.02" value="2.0">
+        </div>
+        <div class="slider-group">
+            <label>📏 曲面显示范围 |σ|,|ω| ≤ <span id="rangeVal" class="value-badge">3.0</span></label>
+            <input type="range" id="rangeSlider" min="2.0" max="4.5" step="0.05" value="3.0">
+        </div>
+        <div class="slider-group">
+            <label>🔆 曲面高度上限 (截断) <span id="clipVal" class="value-badge">4.0</span></label>
+            <input type="range" id="clipSlider" min="1.5" max="8.0" step="0.1" value="4.0">
+        </div>
+        <div class="slider-group">
+            <label>🎨 曲面透明度 <span id="opacityVal" class="value-badge">0.75</span></label>
+            <input type="range" id="opacitySlider" min="0.3" max="1.0" step="0.01" value="0.75">
+        </div>
+        <div class="note">
+            💡 曲面在 σ=0, ω=±ω₀ 处有极点（峰值），且在 σ=0, ω=0 处值为零。<br>
+            🖱️ 鼠标拖拽旋转视角，右键平移，滚轮缩放。
+        </div>
+    </div>
+
+    <!-- 引入 Three.js 核心库及扩展 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景、相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(5, 4, 5.5);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2D 文字渲染
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- 轨道控制 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.zoomSpeed = 1.2;
+        controls.rotateSpeed = 1.0;
+        controls.target.set(0, 0, 0);
+
+        // --- 光照 ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(2, 5, 3);
+        scene.add(dirLight);
+        const fillLight = new THREE.PointLight(0x5577aa, 0.4);
+        fillLight.position.set(-2, 1, 2);
+        scene.add(fillLight);
+        const backLight = new THREE.PointLight(0xffaa66, 0.3);
+        backLight.position.set(0, 2, -3);
+        scene.add(backLight);
+
+        // --- 辅助元素：网格地板和坐标轴 ---
+        const gridHelper = new THREE.GridHelper(8, 20, 0x88aaff, 0x446688);
+        gridHelper.position.y = -1.2;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.35;
+        scene.add(gridHelper);
+        
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(2.5, 3.2, 32),
+            new THREE.MeshStandardMaterial({ color: 0x3388aa, side: THREE.DoubleSide, transparent: true, opacity: 0.2 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -1.15;
+        scene.add(ring);
+
+        // 坐标轴
+        const axesHelper = new THREE.AxesHelper(5.0);
+        axesHelper.material.transparent = true;
+        axesHelper.material.opacity = 0.3;
+        scene.add(axesHelper);
+        
+        const arrowX = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 4.8, 0xff6666, 0.6, 0.4);
+        const arrowY = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 4.8, 0x66ff66, 0.6, 0.4);
+        const arrowZ = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0), 4.8, 0x6666ff, 0.6, 0.4);
+        scene.add(arrowX);
+        scene.add(arrowY);
+        scene.add(arrowZ);
+        
+        // --- CSS2D 轴标签 ---
+        function makeAxisLabel(text, color, position) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '16px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '1px 1px 0px black';
+            div.style.background = 'rgba(0,0,0,0.5)';
+            div.style.padding = '2px 6px';
+            div.style.borderRadius = '20px';
+            const label = new CSS2DObject(div);
+            label.position.copy(position);
+            scene.add(label);
+        }
+        makeAxisLabel('σ (实部)', '#ff8888', new THREE.Vector3(5.2, -0.2, 0));
+        makeAxisLabel('jω (虚部)', '#8888ff', new THREE.Vector3(0, -0.2, 5.2));
+        makeAxisLabel('|F(s)|', '#88ff88', new THREE.Vector3(0, 3.2, 0));
+
+        // --- 核心：绘制曲面 z = |s| / |s² + ω₀²| ---
+        let omega0 = 2.0;
+        let range = 3.0;
+        let clipHeight = 4.0;
+        let opacityVal = 0.75;
+        let surfaceMesh = null;
+        
+        // 计算 |F(s)| = |s| / |s² + ω₀²|, s = σ + jω
+        function magnitudeF(sigma, omega, w0) {
+            // |s| = sqrt(σ² + ω²)
+            const s_abs = Math.sqrt(sigma * sigma + omega * omega);
+            // s² = (σ + jω)^2 = σ² - ω² + 2jσω
+            const real = sigma * sigma - omega * omega + w0 * w0;
+            const imag = 2 * sigma * omega;
+            const denom = Math.sqrt(real * real + imag * imag);
+            if (denom < 1e-6) return clipHeight;
+            let val = s_abs / denom;
+            return Math.min(val, clipHeight);
+        }
+        
+        function createSurface(w0, r, clip, opacity) {
+            if (surfaceMesh) scene.remove(surfaceMesh);
+            
+            const segments = 90;
+            const xMin = -r, xMax = r;
+            const yMin = -r, yMax = r;
+            
+            const vertices = [];
+            const indices = [];
+            
+            // 生成顶点
+            for (let i = 0; i <= segments; i++) {
+                const u = i / segments;
+                const sigma = xMin + u * (xMax - xMin);
+                for (let j = 0; j <= segments; j++) {
+                    const v = j / segments;
+                    const omega = yMin + v * (yMax - yMin);
+                    const z = magnitudeF(sigma, omega, w0);
+                    vertices.push(sigma, z, omega);   // Three.js: Y轴向上
+                }
+            }
+            
+            // 构建索引
+            for (let i = 0; i < segments; i++) {
+                for (let j = 0; j < segments; j++) {
+                    const a = i * (segments + 1) + j;
+                    const b = i * (segments + 1) + j + 1;
+                    const c = (i + 1) * (segments + 1) + j;
+                    const d = (i + 1) * (segments + 1) + j + 1;
+                    indices.push(a, b, c);
+                    indices.push(b, d, c);
+                }
+            }
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices), 3));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+            
+            const material = new THREE.MeshPhongMaterial({
+                color: 0x3a86ff,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: opacity,
+                emissive: 0x113355,
+                shininess: 70
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            scene.add(mesh);
+            surfaceMesh = mesh;
+            
+            // 添加边缘线框
+            const edgesGeo = new THREE.EdgesGeometry(geometry);
+            const edgesMat = new THREE.LineBasicMaterial({ color: 0x88aaff });
+            const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
+            mesh.add(wireframe);
+        }
+        
+        function updateSurface() {
+            const w0 = parseFloat(document.getElementById('omegaSlider').value);
+            const r = parseFloat(document.getElementById('rangeSlider').value);
+            const clip = parseFloat(document.getElementById('clipSlider').value);
+            const op = parseFloat(document.getElementById('opacitySlider').value);
+            omega0 = w0;
+            range = r;
+            clipHeight = clip;
+            opacityVal = op;
+            
+            document.getElementById('omegaVal').innerText = w0.toFixed(2);
+            document.getElementById('rangeVal').innerText = r.toFixed(2);
+            document.getElementById('clipVal').innerText = clip.toFixed(2);
+            document.getElementById('opacityVal').innerText = op.toFixed(2);
+            
+            createSurface(omega0, range, clipHeight, opacityVal);
+        }
+        
+        // --- 时域余弦波形动画 (右侧区域) ---
+        let timeCanvas = null;
+        let timeCtx = null;
+        let timeTexture = null;
+        let timePlane = null;
+        
+        function createTimeDomainDisplay() {
+            const canvasTex = document.createElement('canvas');
+            canvasTex.width = 512;
+            canvasTex.height = 256;
+            const ctxTex = canvasTex.getContext('2d');
+            timeCtx = ctxTex;
+            timeTexture = new THREE.CanvasTexture(canvasTex);
+            
+            const planeMat = new THREE.MeshStandardMaterial({ map: timeTexture, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+            const planeGeo = new THREE.PlaneGeometry(2.2, 1.1);
+            timePlane = new THREE.Mesh(planeGeo, planeMat);
+            timePlane.position.set(-2.5, 1.8, -2.2);
+            timePlane.rotation.y = 0.4;
+            scene.add(timePlane);
+            
+            // 边框
+            const edges = new THREE.EdgesGeometry(planeGeo);
+            const wire = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffaa66 }));
+            timePlane.add(wire);
+            
+            // 标签
+            const div = document.createElement('div');
+            div.textContent = '时域 cos(ω₀ t)';
+            div.style.color = '#ffaa66';
+            div.style.background = 'rgba(0,0,0,0.6)';
+            div.style.padding = '2px 8px';
+            div.style.borderRadius = '20px';
+            div.style.fontSize = '12px';
+            const label = new CSS2DObject(div);
+            label.position.set(-2.5, 2.5, -2.2);
+            scene.add(label);
+        }
+        
+        function updateTimeTexture() {
+            if (!timeCtx || !timeTexture) return;
+            const w = 512, h = 256;
+            const ctx = timeCtx;
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = '#0a1030';
+            ctx.fillRect(0, 0, w, h);
+            
+            // 绘制网格
+            ctx.strokeStyle = '#446688';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const x = i * w / 4;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            const midY = h / 2;
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(w, midY);
+            ctx.stroke();
+            
+            // 绘制余弦曲线
+            const tMax = 4 * Math.PI / omega0;  // 显示约2个周期
+            const steps = 300;
+            ctx.beginPath();
+            ctx.strokeStyle = '#ffaa66';
+            ctx.lineWidth = 2.5;
+            let first = true;
+            for (let i = 0; i <= steps; i++) {
+                const t = (i / steps) * tMax;
+                const y_val = Math.cos(omega0 * t);
+                const x_pix = (i / steps) * w;
+                const y_pix = midY - y_val * (h / 3);
+                if (first) {
+                    ctx.moveTo(x_pix, y_pix);
+                    first = false;
+                } else {
+                    ctx.lineTo(x_pix, y_pix);
+                }
+            }
+            ctx.stroke();
+            
+            // 动态移动的小球
+            const animT = (Date.now() / 1000) % tMax;
+            const y_anim = Math.cos(omega0 * animT);
+            const x_anim = (animT / tMax) * w;
+            const y_anim_pix = midY - y_anim * (h / 3);
+            ctx.beginPath();
+            ctx.arc(x_anim, y_anim_pix, 6, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ff884d';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x_anim, y_anim_pix, 2.5, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            
+            ctx.fillStyle = '#88aaff';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(`ω₀ = ${omega0.toFixed(2)} rad/s`, 20, 30);
+            
+            timeTexture.needsUpdate = true;
+        }
+        
+        // --- 添加指示极点的视觉元素 (在 σ=0, ω=±ω₀ 位置添加红色小球) ---
+        let poleMarkers = [];
+        function updatePoleMarkers() {
+            poleMarkers.forEach(m => scene.remove(m));
+            poleMarkers = [];
+            const polePositions = [
+                { sigma: 0, omega: omega0 },
+                { sigma: 0, omega: -omega0 }
+            ];
+            const sphereGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const material = new THREE.MeshStandardMaterial({ color: 0xff5555, emissive: 0x441111 });
+            polePositions.forEach(pos => {
+                const sphere = new THREE.Mesh(sphereGeo, material);
+                sphere.position.set(pos.sigma, 0.2, pos.omega);
+                scene.add(sphere);
+                poleMarkers.push(sphere);
+                
+                const div = document.createElement('div');
+                div.textContent = `极点 s = ${pos.sigma} ± j${omega0.toFixed(2)}`;
+                div.style.color = '#ff8888';
+                div.style.background = 'rgba(0,0,0,0.6)';
+                div.style.padding = '2px 6px';
+                div.style.borderRadius = '20px';
+                div.style.fontSize = '10px';
+                const label = new CSS2DObject(div);
+                label.position.set(pos.sigma, 0.6, pos.omega);
+                scene.add(label);
+                poleMarkers.push(label);
+            });
+        }
+        
+        // --- 添加收敛域指示 (半透明红色区域: σ > 0) ---
+        let rocBox = null;
+        function addROCIndicator() {
+            if (rocBox) scene.remove(rocBox);
+            const boxWidth = 5.0;
+            const boxHeight = 3.5;
+            const boxDepth = 5.0;
+            const geometry = new THREE.BoxGeometry(boxWidth, boxHeight, boxDepth);
+            const material = new THREE.MeshPhongMaterial({ color: 0xff4444, transparent: true, opacity: 0.06, side: THREE.DoubleSide });
+            const box = new THREE.Mesh(geometry, material);
+            box.position.set(1.5, 0, 0);
+            scene.add(box);
+            rocBox = box;
+            
+            const edges = new THREE.EdgesGeometry(geometry);
+            const wire = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xff8888 }));
+            wire.position.copy(box.position);
+            scene.add(wire);
+        }
+        
+        // --- 漂浮粒子 ---
+        const particleCount = 800;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            particlePositions[i*3] = (Math.random() - 0.5) * 8;
+            particlePositions[i*3+1] = (Math.random() - 0.5) * 5;
+            particlePositions[i*3+2] = (Math.random() - 0.5) * 8;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0x88bbff, size: 0.045, transparent: true, opacity: 0.4 });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+        
+        // --- 初始化所有元素 ---
+        createSurface(omega0, range, clipHeight, opacityVal);
+        createTimeDomainDisplay();
+        addROCIndicator();
+        updatePoleMarkers();
+        
+        // --- 绑定 UI 控件 ---
+        const omegaSlider = document.getElementById('omegaSlider');
+        const rangeSlider = document.getElementById('rangeSlider');
+        const clipSlider = document.getElementById('clipSlider');
+        const opacitySlider = document.getElementById('opacitySlider');
+        
+        omegaSlider.addEventListener('input', () => {
+            updateSurface();
+            updatePoleMarkers();
+        });
+        rangeSlider.addEventListener('input', updateSurface);
+        clipSlider.addEventListener('input', updateSurface);
+        opacitySlider.addEventListener('input', updateSurface);
+        
+        // --- 动画循环 ---
+        function animate() {
+            requestAnimationFrame(animate);
+            updateTimeTexture();
+            particles.rotation.y += 0.001;
+            particles.rotation.x += 0.0005;
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+        
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        console.log('余弦函数拉普拉斯变换演示 | 曲面 |F(s)| = |s|/|s²+ω₀²|');
+    </script>
+</body>
+</html>
